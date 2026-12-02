@@ -50,6 +50,10 @@ def build_dataset(df: pd.DataFrame):
     df = add_features(df)
     if df["purchase_ts"].isna().any():
         raise ValueError("purchase_ts contains missing values; chronological modeling requires timestamps.")
+    # Apply the same row eligibility rule before deriving the chronological cutoff.
+    df = df[df["n_items"].notna()].reset_index(drop=True)
+    if df.empty:
+        raise ValueError("No eligible orders remain after removing rows without item lines.")
 
     # Match the chronological holdout boundary used by time_split (latest 20%).
     test_cut = df["purchase_ts"].quantile(0.80)
@@ -64,7 +68,6 @@ def build_dataset(df: pd.DataFrame):
         levels["main_category"].append("other")
     df = to_categorical(df, levels)
 
-    df = df[df["n_items"].notna()].reset_index(drop=True)
     X = df[FEATURES]
     y = df[TARGET].astype(int)
     meta = df[["order_id", "purchase_ts", "review_score", "items_value", "customer_state"]]
