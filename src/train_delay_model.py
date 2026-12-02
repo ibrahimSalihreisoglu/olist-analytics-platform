@@ -22,16 +22,19 @@ from src.db import get_connection
 from src.features import FEATURES, NUMERIC, build_dataset, load_modeling_frame
 
 warnings.filterwarnings("ignore", category=UserWarning)
-warnings.filterwarnings("ignore", message=".*eval_set.*")
 
 
-def time_split(meta: pd.DataFrame, test_frac=0.2, val_frac=0.15):
-    """Chronological train / validation / test masks."""
+def time_split(meta: pd.DataFrame, test_frac=0.20, val_frac=0.15):
+    """Chronological 65/15/20 split by default; val_frac is a share of all rows."""
+    if test_frac <= 0 or val_frac <= 0 or test_frac + val_frac >= 1:
+        raise ValueError("test_frac and val_frac must be positive and sum to less than 1.")
     ts = meta["purchase_ts"]
     test_cut = ts.quantile(1 - test_frac)
-    train_all = ts <= test_cut
-    val_cut = ts[train_all].quantile(1 - val_frac)
-    return (train_all & (ts <= val_cut)), (train_all & (ts > val_cut)), ~train_all
+    val_cut = ts.quantile(1 - test_frac - val_frac)
+    train = ts <= val_cut
+    validation = (ts > val_cut) & (ts <= test_cut)
+    test = ts > test_cut
+    return train, validation, test
 
 
 def decile_table(y, score, fractions=(0.05, 0.10, 0.20, 0.30)) -> pd.DataFrame:
@@ -65,16 +68,20 @@ def main():
     con = get_connection()
     try:
         raw = load_modeling_frame(con)
-        X, y, meta, levels, keep = build_dataset(raw)
-        tr, va, te = time_split(meta)
+        X, y, meta, levels, keep = build_dataset(raw, train_frac=0.65)
+        tr, va, te = time_split(meta, test_frac=0.20, val_frac=0.15)
         if not tr.any() or not va.any() or not te.any():
             raise ValueError("Chronological split produced an empty train, validation, or test set.")
         if y[tr].nunique() < 2 or y[va].nunique() < 2 or y[te].nunique() < 2:
             raise ValueError("Each chronological split must contain both target classes.")
 
-        print(f"train {tr.sum():,} | val {va.sum():,} | test {te.sum():,} | late rate (test): {y[te].mean():.3%}")
+        print(
+            f"train {tr.sum():,} ({y[tr].mean():.2%} late) | "
+            f"val {va.sum():,} ({y[va].mean():.2%} late) | "
+            f"test {te.sum():,} ({y[te].mean():.2%} late)"
+        )
 
-        # Numeric-only baseline
+        # Numeric-only baseline; imputation and scaling are fitted on train only.
         baseline = make_pipeline(
             SimpleImputer(strategy="median"),
             StandardScaler(),
@@ -84,7 +91,7 @@ def main():
         baseline_val_score = baseline.predict_proba(X.loc[va, NUMERIC])[:, 1]
         baseline_test_score = baseline.predict_proba(X.loc[te, NUMERIC])[:, 1]
 
-        # Tree-based candidate
+        # Tree candidate. Early stopping and model selection use validation PR-AUC.
         lightgbm_model = lgb.LGBMClassifier(
             n_estimators=800, learning_rate=0.03, num_leaves=31,
             min_child_samples=50, subsample=0.8, subsample_freq=1,
@@ -94,30 +101,27 @@ def main():
         lightgbm_model.fit(
             X.loc[tr], y[tr],
             eval_set=[(X.loc[va], y[va])],
-            eval_metric="auc",
+            eval_metric="average_precision",
             callbacks=[lgb.early_stopping(50, verbose=False)],
         )
         lightgbm_val_score = lightgbm_model.predict_proba(X.loc[va])[:, 1]
         lightgbm_test_score = lightgbm_model.predict_proba(X.loc[te])[:, 1]
 
-        # Select using validation PR-AUC (the positive class is rare); never select on test.
         baseline_val_pr = average_precision_score(y[va], baseline_val_score)
         lightgbm_val_pr = average_precision_score(y[va], lightgbm_val_score)
         if lightgbm_val_pr > baseline_val_pr:
-            selected_model = lightgbm_model
-            selected_name = "LightGBM"
+            selected_model, selected_name = lightgbm_model, "LightGBM"
             selected_features = FEATURES
-            val_score = lightgbm_val_score
-            test_score = lightgbm_test_score
+            val_score, test_score = lightgbm_val_score, lightgbm_test_score
         else:
-            selected_model = baseline
-            selected_name = "Logistic Regression"
+            selected_model, selected_name = baseline, "Logistic Regression"
             selected_features = NUMERIC
-            val_score = baseline_val_score
-            test_score = baseline_test_score
+            val_score, test_score = baseline_val_score, baseline_test_score
 
         metrics = {
             "n_train": int(tr.sum()), "n_val": int(va.sum()), "n_test": int(te.sum()),
+            "late_rate_train": float(y[tr].mean()),
+            "late_rate_val": float(y[va].mean()),
             "late_rate_test": float(y[te].mean()),
             "selected_model": selected_name,
             "selection_metric": "validation_pr_auc",
