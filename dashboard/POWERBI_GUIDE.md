@@ -97,11 +97,5 @@ SWITCH(
 - A navigation bar with page buttons, and a short "How to read this" text box on page 1.
 - Tooltips pages for the line charts.
 
-## 7. Share it
 
-Take screenshots of each page and save them as `docs/figures/powerbi_1_overview.png` ... `powerbi_4_sellers.png`, then add this to the README:
-
-```markdown
-![Dashboard overview](docs/figures/powerbi_1_overview.png)
-```
 Optionally record a 30-second GIF of the filters in action. Add the `.pbix` to the repo (under `dashboard/`) if it is below 100 MB.
