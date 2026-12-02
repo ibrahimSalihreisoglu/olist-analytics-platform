@@ -1,6 +1,6 @@
 # Olist Delivery Analytics - End-to-End Analytics Platform
 
-> SQL data modeling, business analysis, Power BI dashboard, late-delivery prediction (LightGBM + SHAP), A/B-test design and a Streamlit app - built on the public Olist Brazilian e-commerce dataset (~100k orders, 9 relational tables).
+> SQL data modeling, business analysis, Power BI dashboard, late-delivery prediction (logistic-regression baseline vs LightGBM + model explainability), A/B-test design and a Streamlit app - built on the public Olist Brazilian e-commerce dataset (~100k orders, 9 relational tables).
 
 <!-- **Live demo:** [Streamlit app](PASTE-YOUR-STREAMLIT-LINK-HERE) -->
 
@@ -14,7 +14,7 @@ A marketplace promises a delivery date at checkout. When the parcel arrives late
 |---|---|---|
 | **Data Analyst** | Star-schema views in SQL (DuckDB), data-quality checks, KPI / cohort-retention / seller-scorecard queries using joins, CTEs and window functions | [`sql/`](sql), [`notebooks/01`](notebooks/01_data_load_and_quality.ipynb), [`notebooks/02`](notebooks/02_sql_business_analysis.ipynb) |
 | **BI Developer** | Power BI model (star schema, date table), DAX measures, 4-page dashboard, exported model tables | [`dashboard/`](dashboard), [`src/export_for_bi.py`](src/export_for_bi.py) |
-| **Data Scientist** | Leakage-free late-delivery classifier, time-based validation, SHAP explanations, calibration, cost/benefit scenario analysis | [`notebooks/03`](notebooks/03_delay_prediction_model.ipynb), [`src/`](src) |
+| **Data Scientist** | Late-delivery classifier comparison, chronological validation, model explainability, calibration and cost/benefit scenario analysis | [`notebooks/03`](notebooks/03_delay_prediction_model.ipynb), [`src/`](src) |
 | **Experimentation** | A/B-test design for a proactive-communication intervention: hypothesis, sample size, power simulation, analysis plan | [`notebooks/04`](notebooks/04_ab_test_design.ipynb) |
 | **Delivery** | Reproducible pipeline (one command), deployed Streamlit app | [`src/run_pipeline.py`](src/run_pipeline.py), [`app/`](app) |
 
@@ -27,7 +27,7 @@ A marketplace promises a delivery date at checkout. When the parcel arrives late
 - Late orders average **2.27** stars vs **4.29** for on-time orders; bad reviews (1-2 stars) jump from **9.3%** to **62.4%**.
 - Only **3.0%** of customers ordered more than once - retention is the structural weakness.
 
-**Late-delivery model** (LightGBM, chronological 80/20 split, features known at order approval)
+**Late-delivery model** (model selected on validation PR-AUC; chronological train/validation/test split; features known at order approval)
 
 | Metric | Baseline (logistic regression) | LightGBM |
 |---|---|---|
