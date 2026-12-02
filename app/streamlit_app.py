@@ -1,7 +1,4 @@
-"""Streamlit app: late-delivery risk scorer + business KPI overview.
-
-Run locally:  streamlit run app/streamlit_app.py
-"""
+"""Streamlit app: late-delivery risk scorer + business KPI overview."""
 from pathlib import Path
 
 import joblib
@@ -18,12 +15,17 @@ st.set_page_config(page_title="Olist Delivery Analytics", page_icon="📦", layo
 
 @st.cache_resource
 def load_bundle():
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError("Trained model not found. Run: python -m src.run_pipeline")
     return joblib.load(MODEL_PATH)
 
 
 @st.cache_data
 def load_csv(name):
-    return pd.read_csv(ASSETS / f"{name}.csv")
+    path = ASSETS / f"{name}.csv"
+    if not path.exists():
+        raise FileNotFoundError(f"Dashboard asset not found: {path}. Run: python -m src.run_pipeline")
+    return pd.read_csv(path)
 
 
 st.title("📦 Olist Delivery Analytics")
@@ -31,18 +33,27 @@ st.caption("Late-delivery risk model and KPI overview built on the Olist Brazili
 
 tab_pred, tab_kpi, tab_about = st.tabs(["Delay risk scorer", "Business KPIs", "About"])
 
-# ------------------------------------------------------------------ scorer
 with tab_pred:
     bundle = load_bundle()
     levels = bundle["categorical_levels"]
+    features = bundle["features"]
+    model_name = bundle.get("model_name", "Legacy model")
     st.write("Describe an order at the moment it is approved. The model estimates the probability "
              "that it will arrive **after** the promised delivery date.")
+    st.caption(f"Active model: {model_name}")
+
     c1, c2, c3 = st.columns(3)
     with c1:
         customer_state = st.selectbox("Customer state", levels["customer_state"])
         seller_state = st.selectbox("Seller state", levels["seller_state"])
-        category = st.selectbox("Product category", levels["main_category"])
-        payment = st.selectbox("Payment type", levels["main_payment_type"])
+        if "main_category" in features:
+            category = st.selectbox("Product category", levels["main_category"])
+        else:
+            category = levels["main_category"][0]
+        if "main_payment_type" in features:
+            payment = st.selectbox("Payment type", levels["main_payment_type"])
+        else:
+            payment = levels["main_payment_type"][0]
     with c2:
         estimated_days = st.slider("Promised delivery time (days)", 3, 60, 20)
         distance_km = st.slider("Seller-customer distance (km)", 0, 4000, 600, step=50)
@@ -68,20 +79,27 @@ with tab_pred:
     }])
     for col, lv in levels.items():
         row[col] = pd.Categorical(row[col], categories=lv)
-    p = float(bundle["model"].predict_proba(row[bundle["features"]])[0, 1])
 
-    base = bundle["base_rate"]
-    thr = bundle["threshold"]
+    missing_features = sorted(set(features) - set(row.columns))
+    if missing_features:
+        st.error(f"Model input schema mismatch. Missing features: {', '.join(missing_features)}")
+        st.stop()
+
+    probability = float(bundle["model"].predict_proba(row[features])[0, 1])
+    threshold = float(bundle["threshold"])
+    base_rate = float(bundle["base_rate"])
+
     m1, m2, m3 = st.columns(3)
-    m1.metric("Late-delivery probability", f"{p:.1%}")
-    m2.metric("Average late rate (training data)", f"{base:.1%}")
-    m3.metric("Risk level", "HIGH - riskiest 10%" if p >= thr else "Normal")
-    if p >= thr:
-        st.warning("This order is in the riskiest 10% of orders. Candidate for proactive communication "
-                   "(updated delivery estimate, tracking nudge, or a goodwill voucher).")
-    st.caption("Volume and approval lag use fixed defaults in this demo.")
+    m1.metric("Late-delivery probability", f"{probability:.1%}")
+    m2.metric("Average late rate (training data)", f"{base_rate:.1%}")
+    m3.metric("Risk level", "HIGH" if probability >= threshold else "Normal")
+    if probability >= threshold:
+        st.warning("This order is above the risk threshold learned from the validation period. "
+                   "It may be considered for proactive communication.")
+    st.caption("Volume, approval lag, purchase hour and product volume use fixed demo defaults.")
+    if "main_category" not in features or "main_payment_type" not in features:
+        st.info("The selected baseline uses numeric features only; categorical product/payment selections are not used.")
 
-# ------------------------------------------------------------------ KPIs
 with tab_kpi:
     monthly = load_csv("monthly_kpis")
     monthly["purchase_month"] = pd.to_datetime(monthly["purchase_month"])
@@ -101,19 +119,17 @@ with tab_kpi:
 
     st.subheader("How delay hurts reviews")
     st.bar_chart(load_csv("delay_bucket_review").set_index("bucket")["avg_review"])
-
     st.subheader("Late rate by customer state")
     st.dataframe(load_csv("state_delivery"), hide_index=True)
 
-# ------------------------------------------------------------------ about
 with tab_about:
     st.markdown("""
 **What this is.** An end-to-end analytics project: SQL data modeling (DuckDB), business analysis,
-a Power BI dashboard, a late-delivery prediction model (LightGBM) and an A/B-test design.
+a Power BI dashboard, late-delivery prediction and an A/B-test design.
 
-**Model.** Trained on delivered orders with a chronological split (train on the past, test on the most
-recent orders). Only information available when the order is approved is used - no delivery dates,
-no review scores.
+**Model.** A numeric logistic-regression baseline is compared with LightGBM. The selected model is
+chosen using validation PR-AUC; the chronological test period is held out for final evaluation.
+Only information available at order approval is used - no delivery dates or review scores.
 
 **Limits.** Public dataset (2016-2018, one Brazilian marketplace). Orders still in transit when the
 data was collected are absent, which can make the most recent months look better than they were.
