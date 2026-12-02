@@ -1,0 +1,35 @@
+name: Pipeline smoke test
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "portfolio/**"]
+
+jobs:
+  synthetic-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Generate clearly labelled synthetic smoke-test data
+        run: python scripts/make_sample_data.py --out data/raw_sample --orders 8000
+      - name: Run the complete pipeline
+        env:
+          OLIST_RAW_DIR: data/raw_sample
+          OLIST_DB_PATH: data/sample.duckdb
+        run: python -m src.run_pipeline
+      - name: Verify generated artifacts
+        run: |
+          test -s models/delay_model.joblib
+          test -s models/metrics.json
+          test -s models/flagging_table.csv
+          test -s docs/results.md
+          test -s data/processed/fact_orders.csv
+          test -s app/assets/monthly_kpis.csv
