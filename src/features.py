@@ -1,7 +1,7 @@
 """Feature engineering for the late-delivery model.
 
-Design rule: use ONLY information available when the order is approved
-(no delivery dates, no review score) - otherwise the model would leak the answer.
+Design rule: use only information available when the order is approved.
+Category frequency selection is learned from the pre-test period only.
 """
 import numpy as np
 import pandas as pd
@@ -33,6 +33,7 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def top_categories(df: pd.DataFrame, n: int = 30) -> list:
+    """Return the most common categories in the supplied (training-period) frame."""
     return df["main_category"].value_counts().head(n).index.tolist()
 
 
@@ -45,13 +46,24 @@ def to_categorical(df: pd.DataFrame, levels: dict) -> pd.DataFrame:
 
 
 def build_dataset(df: pd.DataFrame):
-    """Return X, y, timestamps and the categorical levels (needed again at inference time)."""
+    """Return features, target, metadata and category levels without test-period category leakage."""
     df = add_features(df)
-    keep = top_categories(df)
+    if df["purchase_ts"].isna().any():
+        raise ValueError("purchase_ts contains missing values; chronological modeling requires timestamps.")
+
+    # Match the chronological holdout boundary used by time_split (latest 20%).
+    test_cut = df["purchase_ts"].quantile(0.80)
+    historical = df.loc[df["purchase_ts"] <= test_cut]
+    keep = top_categories(historical)
     df["main_category"] = df["main_category"].where(df["main_category"].isin(keep), "other")
-    levels = {c: sorted(df[c].dropna().unique().tolist()) for c in CATEGORICAL}
+
+    # Fixed levels are based on the pre-test period; unseen test categories become missing.
+    levels = {c: sorted(df.loc[df["purchase_ts"] <= test_cut, c].dropna().unique().tolist())
+              for c in CATEGORICAL}
+    if "other" not in levels["main_category"]:
+        levels["main_category"].append("other")
     df = to_categorical(df, levels)
-    # orders with no item lines can't be modeled
+
     df = df[df["n_items"].notna()].reset_index(drop=True)
     X = df[FEATURES]
     y = df[TARGET].astype(int)
