@@ -1,8 +1,12 @@
 # Olist Delivery Analytics - End-to-End Analytics Platform
 
-> SQL data modeling, business analysis, Power BI dashboard, late-delivery prediction (logistic-regression baseline vs LightGBM + model explainability), A/B-test design and a Streamlit app - built on the public Olist Brazilian e-commerce dataset (~100k orders, 9 relational tables).
+> **Portfolio case study:** an end-to-end e-commerce analytics platform covering SQL data modeling, business KPIs, BI reporting, late-delivery prediction and experiment design. Built with DuckDB, Python, LightGBM, Power BI and Streamlit on the public Olist Brazilian e-commerce dataset (~100k orders across 9 relational tables).
 
-<!-- **Live demo:** [Streamlit app](PASTE-YOUR-STREAMLIT-LINK-HERE) -->
+<!-- Add a public Streamlit URL here only after deployment is verified. -->
+
+## Project at a glance
+
+This project demonstrates how an analyst can move from raw relational data to decision-ready reporting: define reliable business metrics, investigate delivery performance, build a leakage-aware prediction workflow, and design an experiment to measure an operational intervention. The repository includes SQL, notebooks, a Python pipeline, BI assets and a Streamlit interface.
 
 ## The business problem
 
@@ -16,7 +20,7 @@ A marketplace promises a delivery date at checkout. When the parcel arrives late
 | **BI Developer** | Power BI model (star schema, date table), DAX measures, 4-page dashboard, exported model tables | [`dashboard/`](dashboard), [`src/export_for_bi.py`](src/export_for_bi.py) |
 | **Data Scientist** | Late-delivery classifier comparison, chronological validation, model explainability, calibration and cost/benefit scenario analysis | [`notebooks/03`](notebooks/03_delay_prediction_model.ipynb), [`src/`](src) |
 | **Experimentation** | A/B-test design for a proactive-communication intervention: hypothesis, sample size, power simulation, analysis plan | [`notebooks/04`](notebooks/04_ab_test_design.ipynb) |
-| **Delivery** | Reproducible pipeline (one command), deployed Streamlit app | [`src/run_pipeline.py`](src/run_pipeline.py), [`app/`](app) |
+| **Delivery** | Reproducible pipeline (one command), interactive Streamlit application | [`src/run_pipeline.py`](src/run_pipeline.py), [`app/`](app) |
 
 ## Key results
 
