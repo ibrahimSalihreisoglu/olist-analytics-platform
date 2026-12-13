@@ -17,9 +17,11 @@ In `dim_date`: select the table -> *Mark as date table* -> column `date`.
 
 ## 3. Model (Model view)
 
+`customer_id` identifies an order-level customer record and can repeat for a person across orders. Use `customer_unique_id` for the customer dimension relationship and retention metrics. The exported `dim_customer.csv` is deduplicated to one row per `customer_unique_id`; city/state are representative values from the source records.
+
 | From (many) | To (one) | Direction |
 |---|---|---|
-| `fact_orders[customer_id]` | `dim_customer[customer_id]` | single |
+| `fact_orders[customer_unique_id]` | `dim_customer[customer_unique_id]` | single |
 | `fact_orders[seller_id]` | `dim_seller[seller_id]` | single |
 | `fact_orders[purchase_date]` | `dim_date[date]` | single |
 
@@ -61,7 +63,7 @@ Customers = CALCULATE(DISTINCTCOUNT(fact_orders[customer_unique_id]), fact_order
 Repeat Customers =
 COUNTROWS(
     FILTER(
-        VALUES(fact_orders[customer_unique_id]),
+        VALUES(dim_customer[customer_unique_id]),
         CALCULATE(DISTINCTCOUNT(fact_orders[order_id]), fact_orders[order_status] = "delivered") > 1
     )
 )
