@@ -17,7 +17,7 @@ A marketplace promises a delivery date at checkout. When the parcel arrives late
 | Role lens | What I built | Where |
 |---|---|---|
 | **Data Analyst** | Star-schema views in SQL (DuckDB), data-quality checks, KPI / cohort-retention / seller-scorecard queries using joins, CTEs and window functions | [`sql/`](sql), [`notebooks/01`](notebooks/01_data_load_and_quality.ipynb), [`notebooks/02`](notebooks/02_sql_business_analysis.ipynb) |
-| **BI Developer** | Power BI model (star schema, date table), DAX measures, 4-page dashboard, exported model tables | [`dashboard/`](dashboard), [`src/export_for_bi.py`](src/export_for_bi.py) |
+| **BI Developer** | Power BI model (star schema, date table), DAX measures, 4-page dashboard, exported model tables with a customer dimension keyed by `customer_unique_id` | [`dashboard/`](dashboard), [`src/export_for_bi.py`](src/export_for_bi.py), [`scripts/validate_bi_exports.py`](scripts/validate_bi_exports.py) |
 | **Data Scientist** | Late-delivery classifier comparison, chronological validation, model explainability, calibration and cost/benefit scenario analysis | [`notebooks/03`](notebooks/03_delay_prediction_model.ipynb), [`src/`](src) |
 | **Experimentation** | A/B-test design for a proactive-communication intervention: hypothesis, sample size, power simulation, analysis plan | [`notebooks/04`](notebooks/04_ab_test_design.ipynb) |
 | **Delivery** | Reproducible pipeline (one command), interactive Streamlit application | [`src/run_pipeline.py`](src/run_pipeline.py), [`app/`](app) |
