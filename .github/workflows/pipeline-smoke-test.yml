@@ -33,3 +33,5 @@ jobs:
           test -s docs/results.md
           test -s data/processed/fact_orders.csv
           test -s app/assets/monthly_kpis.csv
+      - name: Validate Power BI export grain and relationships
+        run: python scripts/validate_bi_exports.py
