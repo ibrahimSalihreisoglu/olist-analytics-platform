@@ -21,7 +21,7 @@ def main():
                    estimated_days, delivery_days, delay_days, is_late, review_score, distance_km"""
     tables = {
         "fact_orders": f"SELECT {fact_cols} FROM fact_orders",
-        "dim_customer": "SELECT customer_id, customer_unique_id, customer_city, customer_state FROM dim_customer",
+        "dim_customer": """SELECT customer_unique_id, MIN(customer_city) AS customer_city,\n                               MIN(customer_state) AS customer_state\n                        FROM dim_customer\n                        GROUP BY customer_unique_id""",
         "dim_seller": "SELECT seller_id, seller_city, seller_state FROM dim_seller",
         "dim_product": "SELECT product_id, category FROM dim_product",
     }
